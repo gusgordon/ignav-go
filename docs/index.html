@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Flight time vs. price calculator · Ignav</title>
+<meta name="description" content="How much does a shorter trip cost? Compare whole-party fares and travel times, set a departure window and see which flights save an hour. Free, with an offline example.">
+<link rel="canonical" href="https://gusgordon.github.io/ignav-go/">
+<link rel="icon" href="ignav.svg">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Is a faster flight worth the fare?">
+<meta property="og:description" content="Try four example trips or compare a saved flight search. See how much travel time a larger budget buys.">
+<meta property="og:url" content="https://gusgordon.github.io/ignav-go/">
+<link rel="stylesheet" href="fare.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header><nav aria-label="Developer resources">
+  <a class="brand" href="https://ignav.com/"><img src="ignav.svg" alt="" width="29" height="29">Ignav</a>
+  <span class="tag">Flight tools</span>
+  <a href="https://docs.page/gusgordon/ignav-go/price-and-time">Go guide</a>
+  <a class="dark button" href="https://ignav.com/playground">Try the API ↗</a>
+</nav></header>
+<main>
+  <div class="intro">
+    <div><h1>Is a faster flight worth the fare?</h1>
+    <p>Set an extra budget for the whole party and find the shortest trip you can afford.</p></div>
+    <div class="utilities">
+      <button type="button" id="restore" hidden>Use demo</button>
+      <button type="button" id="share">Copy example link</button>
+    </div>
+  </div>
+  <section class="board" aria-label="Compare time and price">
+    <div class="source">
+      <h2 id="route">SFO ⇄ JFK</h2>
+      <span id="source">4 synthetic round trips</span>
+      <label id="markets" hidden>Currency <select id="currency"></select></label>
+      <a class="file-link" href="#local">Use a saved search ↓</a>
+    </div>
+    <noscript>This interactive calculator needs JavaScript. In the sample, paying $435 instead of $410 saves 75 minutes. See the <a href="https://docs.page/gusgordon/ignav-go/price-and-time">worked example</a>.</noscript>
+    <div class="workbench">
+      <div class="controls">
+        <div class="label"><label for="budget">Extra budget</label><output id="extra" for="budget">$25</output></div>
+        <input id="budget" type="range" min="0" max="100" value="25" aria-describedby="baseline">
+        <div class="ticks"><span id="min">$0</span><span id="max">$100</span></div>
+        <p id="baseline"></p>
+        <label class="field" for="hour">Earliest first departure</label>
+        <select id="hour" aria-describedby="localTime"><option value="0">Any time</option></select>
+        <p id="localTime">Local time at the departure airport</p>
+        <div class="quick">
+          <span>Set the budget for</span>
+          <button id="goal">Saving an hour</button>
+          <button id="fastest">Fastest trip</button>
+        </div>
+      </div>
+      <div class="result">
+        <div role="status" aria-atomic="true" class="verdict">
+          <p class="eyebrow" id="pick">Fastest within budget</p>
+          <h2 id="headline">Save 1h 15m for $25</h2>
+          <p id="detail"></p>
+        </div>
+        <figure>
+          <div class="axes"><span>Total travel time</span><span id="cap"></span></div>
+          <svg id="chart" role="img" aria-label="Trip prices and durations. Exact values appear in the table below."></svg>
+          <figcaption><span class="best">Best fit</span><span class="efficient">Price and time tradeoffs</span><span class="other">Other flights</span><strong id="axis">Total fare in USD →</strong></figcaption>
+        </figure>
+      </div>
+    </div>
+    <div id="note"></div>
+  </section>
+
+  <section class="data" aria-labelledby="compare">
+    <h2 id="compare">Flight breakdown</h2>
+    <p id="coverage"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Flight comparison">
+      <table>
+        <thead><tr><th scope="col">Trip</th><th scope="col">Departs</th><th scope="col">Fare</th><th scope="col">Travel time</th><th scope="col">Time by leg</th><th scope="col">Stops</th><th scope="col">Comparison</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button id="more" hidden>Show more flights</button>
+    <p class="fine">Times include connections within each leg. Days at your destination are excluded. Check arrival times, baggage and refund rules separately.</p>
+  </section>
+
+  <section class="guide">
+    <div id="local">
+      <h2>Compare a saved response</h2>
+      <p>Save the JSON response from <a href="https://ignav.com/docs/search">POST /api/fares/search</a>. Choose the response body only. Keep API keys out of files.</p>
+      <label for="file">Local JSON file · up to 8 MiB</label>
+      <input id="file" type="file" accept=".json,application/json">
+      <p id="problem" role="alert"></p>
+      <p class="fine">Your browser reads the file locally. This tool makes no API calls, stores no search data and shares only the synthetic example.</p>
+      <button id="sample">Download sample JSON</button>
+    </div>
+    <div>
+      <h2>How the comparison works</h2>
+      <p>Start with the cheapest eligible trip. At the same price, take the shorter one. Move to a higher fare only if it cuts travel time. When both match, keep the first trip in the response.</p>
+      <p>Prices must be verified in one currency. Every requested leg needs segments and a positive <a href="https://ignav.com/docs/response-format">elapsed duration</a>. Set hard limits for bags and stops with <a href="https://ignav.com/docs/filtering">search filters</a> first.</p>
+      <p class="fine">The calculator accepts 1–4 legs, up to 5,000 itineraries and positive totals up to 10 billion with at most four decimal places. Extra budget uses whole currency units. No currency conversion.</p>
+    </div>
+  </section>
+</main>
+<footer><div>
+  <a href="https://ignav.com/docs/solutions/flight-search-apps">Build a flight search app ↗</a>
+  <a href="https://pkg.go.dev/github.com/gusgordon/ignav-go/tradeoff">Go reference</a>
+  <a href="https://github.com/gusgordon/ignav-go">Source on GitHub</a>
+</div></footer>
+</body>
+</html>
