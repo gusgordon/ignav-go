@@ -11,7 +11,7 @@ In an empty folder with Go 1.22 or later, run these commands.
 
 ```sh
 go mod init example.com/flights
-go get github.com/gusgordon/ignav-go@v0.1.0
+go get github.com/gusgordon/ignav-go@v0.2.0
 ```
 
 Set `IGNAV_API_KEY` in the server environment using an [Ignav API key](https://ignav.com/docs/authentication). Keep the key out of browser code. The following program makes one [metered request](https://ignav.com/pricing) each time it runs.
@@ -65,6 +65,10 @@ func main() {
 ```
 
 The fare covers everyone in the search. Check `trip.Price.Status` before presenting a quote. A pointer to zero for `MaxStops` requires a nonstop itinerary. A nil pointer leaves the number of stops open.
+
+## Compare the results
+
+Use the [price and time example](/price-and-time) to suggest a faster trip when it fits the traveler’s budget. It works locally on the itineraries you already received.
 
 ## Starting from a city
 

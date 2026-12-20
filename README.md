@@ -6,7 +6,7 @@ Use Go to compare fares across flexible dates, find complete itineraries and ret
 
 ## Search for a nonstop flight
 
-In a Go 1.22+ module, run `go get github.com/gusgordon/ignav-go@v0.1.0`. Set `IGNAV_API_KEY` in your server environment using an [Ignav API key](https://ignav.com/docs/authentication). Save this as `main.go` and run `go run .` for one [metered search](https://ignav.com/pricing).
+In a Go 1.22+ module, run `go get github.com/gusgordon/ignav-go@v0.2.0`. Set `IGNAV_API_KEY` in your server environment using an [Ignav API key](https://ignav.com/docs/authentication). Save this as `main.go` and run `go run .` for one [metered search](https://ignav.com/pricing).
 
 ```go
 package main
@@ -54,6 +54,21 @@ func main() {
 ```
 
 A nil `MaxStops` lets the service choose. A pointer to zero requests nonstop flights. Add `ReturnDate` for a round trip. For an open jaw, such as New York to London and Paris back to New York, provide `Legs` instead of the top-level cities and dates.
+
+## How much does a shorter trip cost?
+
+Use [tradeoff](https://pkg.go.dev/github.com/gusgordon/ignav-go/tradeoff) to compare itineraries from a single search. In a [flight search app](https://ignav.com/docs/solutions/flight-search-apps), you can change a budget locally without making a new API call. For example, find the fastest option costing at most $435 for the entire party.
+
+```go
+// Import "github.com/gusgordon/ignav-go/tradeoff".
+choices := tradeoff.Compare(result, "USD")
+if best, ok := choices.Fastest(435); ok {
+    trip := result.Itineraries[best.Index]
+    fmt.Printf("%.2f USD for %d minutes of travel (%d legs)\n", best.Total, best.Minutes, len(trip.Legs))
+}
+```
+
+The comparison requires a positive verified price and known [leg durations](https://ignav.com/docs/response-format). It includes layovers within each leg and excludes the gap between legs. For the cheapest trip taking at most 12 hours, use `choices.Cheapest(720)`. See the [worked round-trip example](https://docs.page/gusgordon/ignav-go/price-and-time).
 
 ## From a fare estimate to checkout
 

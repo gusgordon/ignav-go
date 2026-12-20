@@ -1,0 +1,64 @@
+---
+title: "What does an hour of travel time cost?"
+description: "Find the least expensive itinerary that saves an hour in Go. Compare whole-party prices and elapsed leg times from a single flight search."
+---
+
+A traveler sees a $410 round trip that takes 14 hours in total. They can spend up to $435 if it saves at least an hour. Which flight should your app suggest?
+
+Here’s a synthetic example with four options for the same party. Add the outbound and return leg times, including connections. Leave out the days at the destination.
+
+| Option | Total | Outbound | Return | Travel time |
+| --- | ---: | ---: | ---: | ---: |
+| A | $410 | 6h 30m | 7h 30m | 14h |
+| B | $430 | 7h | 7h 20m | 14h 20m |
+| C | $435 | 5h 45m | 7h | 12h 45m |
+| D | $486 | 5h 30m | 6h 30m | 12h |
+
+**C saves 75 minutes for $25 more.** B costs more than A and takes longer. D saves another 45 minutes but exceeds the budget.
+
+## Compare only flights that work
+
+Choose [departure windows, bags and stop limits](https://ignav.com/docs/filtering) before calling [Search](https://ignav.com/docs/search). If C leaves before the traveler can get to the airport, leave it out of the comparison. Changing the window can change the baseline as well.
+
+Install the [Go package](https://pkg.go.dev/github.com/gusgordon/ignav-go/tradeoff) with `go get github.com/gusgordon/ignav-go@v0.2.0`. The helper below works on one response. It makes no network requests.
+
+```go
+package travel
+
+import (
+	"github.com/gusgordon/ignav-go"
+	"github.com/gusgordon/ignav-go/tradeoff"
+)
+
+type Suggestion struct {
+	Cheapest, Faster ignav.Itinerary
+	MinutesSaved     int
+}
+
+func SaveAnHour(result ignav.SearchResult, budgetUSD float64) (Suggestion, bool) {
+	choices := tradeoff.Compare(result, "USD")
+	if len(choices) == 0 {
+		return Suggestion{}, false
+	}
+	baseline := choices[0]
+	faster, ok := choices.Cheapest(baseline.Minutes - 60)
+	if !ok || !(faster.Total <= budgetUSD) {
+		return Suggestion{}, false
+	}
+	return Suggestion{
+		Cheapest:     result.Itineraries[baseline.Index],
+		Faster:       result.Itineraries[faster.Index],
+		MinutesSaved: baseline.Minutes - faster.Minutes,
+	}, true
+}
+```
+
+Pass `435` as the total budget for this example. You can also ask `choices.Fastest(435)` for the shortest trip within budget without imposing a minimum time saving. Changing the budget never needs another search when the set of results stays the same.
+
+## Why the answer might be empty
+
+The comparison uses only verified, positive prices in USD here. It requires segments and a positive [elapsed duration](https://ignav.com/docs/response-format) for every requested leg. If a duration is missing, show that result separately. Adding segment times would omit the layover.
+
+For a tie at the lowest price, the fastest option sets the baseline. If two options match on both price and duration, the earlier entry represents them. Keep the original list for travelers who care about other details, such as transfers, airlines or arrival times.
+
+Use the returned itinerary only after the traveler picks it. The [checkout guide](/checkout-links) explains when to request links and how to handle a changed price.
