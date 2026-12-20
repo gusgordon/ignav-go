@@ -1,0 +1,64 @@
+---
+title: "From a fare calendar to real flights"
+description: "Compare a seven-day departure window in Go, handle missing prices and keep the same filters when searching a selected date."
+---
+
+A [fare calendar](https://ignav.com/docs/cheapest-dates) gives one estimated total per departure date. Search a specific date to see which flights made that trip possible. These are separate requests and prices can change between them.
+
+## Keep the choice separate from the lookup
+
+Suppose two adults want a three-night trip from Seattle to Vancouver. They want nonstop flights and will share one checked bag. This function builds a window of seven possible departures. Pass the result to `client.CheapestDates(ctx, window)` when they ask to compare dates.
+
+```go
+package travel
+
+import (
+	"time"
+
+	"github.com/gusgordon/ignav-go"
+)
+
+func Week(first time.Time) ignav.CalendarRequest {
+	nights, stops := 3, 0
+	return ignav.CalendarRequest{
+		Origin: "SEA", Destination: "YVR",
+		DepartureDateRange: ignav.DateRange{
+			Start: first.Format(time.DateOnly),
+			End:   first.AddDate(0, 0, 6).Format(time.DateOnly),
+		},
+		StayDays: &nights,
+		Filters: ignav.Filters{
+			Adults: 2, CheckedBags: 1, MaxStops: &stops, Market: "US",
+		},
+	}
+}
+
+func Lowest(days []ignav.Day) (ignav.Day, bool) {
+	var best ignav.Day
+	for _, day := range days {
+		if day.Status != "priced" || day.Price == nil {
+			continue
+		}
+		if best.Price == nil || day.Price.Amount < best.Price.Amount {
+			best = day
+		}
+	}
+	return best, best.Price != nil
+}
+
+func Exact(window ignav.CalendarRequest, chosen ignav.Day) ignav.SearchRequest {
+	return ignav.SearchRequest{
+		Origin: window.Origin, Destination: window.Destination,
+		DepartureDate: chosen.DepartureDate, ReturnDate: chosen.ReturnDate,
+		Filters: window.Filters,
+	}
+}
+```
+
+Use `Lowest(calendar.Dates)` on one calendar, in one currency. It keeps the first priced date on a tie. A false result means there is no priced day. Render a gap for each `no_price` row. Substituting zero would make an unavailable date look like the cheapest one.
+
+## Get exact itineraries
+
+When the traveler picks a priced day from the calendar, call `client.Search(ctx, Exact(window, chosen))`. Reusing the original filters preserves the passenger count, checked bag, market and stop limit. Take the return date from the selected day. One-way estimates leave it empty.
+
+The date window is inclusive, so adding six days yields seven dates. A request can cover up to 31. Use a nil `StayDays` for one-way travel or a pointer to zero for a same-day return. See the [flight price calendar guide](https://ignav.com/docs/solutions/flight-price-calendar) for the full workflow.

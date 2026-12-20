@@ -1,0 +1,73 @@
+---
+title: "Flight search in Go"
+description: "Use Go to resolve an airport, search for a flight and show party totals without exposing an API key."
+---
+
+The [Go client](https://pkg.go.dev/github.com/gusgordon/ignav-go) uses the standard library. It works with one-way, return, open-jaw and multi-city requests. This example searches for two adults traveling nonstop from San Francisco to New York, 30 days from today.
+
+## Install the client
+
+In an empty folder with Go 1.22 or later, run these commands.
+
+```sh
+go mod init example.com/flights
+go get github.com/gusgordon/ignav-go@v0.1.0
+```
+
+Set `IGNAV_API_KEY` in the server environment using an [Ignav API key](https://ignav.com/docs/authentication). Keep the key out of browser code. The following program makes one [metered request](https://ignav.com/pricing) each time it runs.
+
+## Print one line per itinerary
+
+Save this as `main.go` and run `go run .`.
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/gusgordon/ignav-go"
+)
+
+func main() {
+	client, err := ignav.New(os.Getenv("IGNAV_API_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	today := time.Now().UTC()
+	nonstop := 0
+	flights, err := client.Search(context.Background(), ignav.SearchRequest{
+		Origin: "SFO", Destination: "JFK",
+		DepartureDate: today.AddDate(0, 0, 30).Format(time.DateOnly),
+		Filters:       ignav.Filters{Adults: 2, MaxStops: &nonstop},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if len(flights.Itineraries) == 0 {
+		fmt.Println("No matching flights")
+		return
+	}
+	for _, trip := range flights.Itineraries {
+		if len(trip.Legs) == 0 || len(trip.Legs[0].Segments) == 0 {
+			continue
+		}
+		first := trip.Legs[0].Segments[0]
+		fmt.Printf("%s%s at %s · %.2f %s for two (%s)\n",
+			first.MarketingCarrierCode, first.FlightNumber, first.DepartureTimeLocal,
+			trip.Price.Amount, trip.Price.Currency, trip.Price.Status)
+	}
+}
+```
+
+The fare covers everyone in the search. Check `trip.Price.Status` before presenting a quote. A pointer to zero for `MaxStops` requires a nonstop itinerary. A nil pointer leaves the number of stops open.
+
+## Starting from a city
+
+When your input is a name such as “Portland”, call `client.Airports(ctx, "Portland", 5)`. Show each match’s city, country, name and code. Pass the traveler’s chosen code to `Search`. See the [airport lookup reference](https://ignav.com/docs/airports) for response details.
+
+In a web app, reuse the client, pass the request context and search only after the traveler submits the form. Debounce airport lookups separately. For an itinerary the traveler chooses, pass its `ID` to [checkout links](/checkout-links).

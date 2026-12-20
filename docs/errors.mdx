@@ -1,0 +1,69 @@
+---
+title: "Timeouts, empty results and API errors"
+description: "Distinguish a successful empty flight search, a canceled request and a structured Ignav API error in Go."
+---
+
+An empty result is a valid answer. A failed request needs a different user message. Keep the original error available for your server logs while giving the interface a small set of states.
+
+## Give each search a deadline
+
+The client has a 60-second HTTP timeout. A shorter deadline from the caller wins. Pass the context from your HTTP handler so a canceled search can stop waiting.
+
+```go
+package travel
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/gusgordon/ignav-go"
+)
+
+func Search(ctx context.Context, client *ignav.Client, req ignav.SearchRequest) (ignav.SearchResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	return client.Search(ctx, req)
+}
+
+func SearchState(result ignav.SearchResult, err error) string {
+	if err == nil {
+		if len(result.Itineraries) == 0 {
+			return "no_matches"
+		}
+		return "ready"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "canceled"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	var failure *ignav.APIError
+	if !errors.As(err, &failure) {
+		return "request_failed"
+	}
+	switch failure.Code {
+	case "monthly_spend_limit_reached", "billing_required", "billing_blocked":
+		return "billing_paused"
+	case "unsupported_search":
+		return "change_search"
+	case "unable_to_complete_request":
+		if failure.StatusCode == 424 {
+			return "temporary_failure"
+		}
+	}
+	if failure.Field != "" {
+		return "check_input"
+	}
+	return "api_error"
+}
+```
+
+For `check_input`, use the structured `Field` to highlight the relevant control. See [error codes and HTTP statuses](https://ignav.com/docs/errors) for the specific problem. Avoid parsing the text of `err.Error()`.
+
+## Decide whether to retry
+
+The client does not run a retry loop. If the user is still waiting, cap retries for transient transport failures and `424 unable_to_complete_request`. Use backoff within the original request budget. Stop on cancellation or a spending limit.
+
+A timeout can happen after the remote service has processed a call. Treat a new search as a potentially billable action. The [production checklist](https://ignav.com/docs/production-checklist) covers form submissions, empty results and when to request checkout links.

@@ -1,0 +1,60 @@
+---
+title: "Open-jaw trips and local times"
+description: "Represent an overland transfer with two flight legs and compute connection time from UTC timestamps in Go."
+---
+
+Someone flies from JFK to London Heathrow, takes a train to Paris, then flies from Paris Charles de Gaulle to JFK. A simple return search would start the second flight at Heathrow. Use two [ordered flight legs](https://ignav.com/docs/search) instead. Leave the train out of the request.
+
+## Set different constraints for each direction
+
+In this example the outbound leg must be nonstop. The flight home can have one stop, but it must leave Paris at or after 09:00 in Paris local time.
+
+```go
+package travel
+
+import (
+	"time"
+
+	"github.com/gusgordon/ignav-go"
+)
+
+func OpenJaw(out, back string) ignav.SearchRequest {
+	stops, nonstop, morning := 1, 0, 9
+	return ignav.SearchRequest{
+		Legs: []ignav.Route{
+			{
+				Origin: "JFK", Destination: "LHR", DepartureDate: out,
+				MaxStops: &nonstop,
+			},
+			{
+				Origin: "CDG", Destination: "JFK", DepartureDate: back,
+				DepartureTimeRange: &ignav.TimeRange{EarliestHour: &morning},
+			},
+		},
+		Filters: ignav.Filters{Adults: 2, MaxStops: &stops},
+	}
+}
+
+func Layover(before, after ignav.Segment) (time.Duration, bool) {
+	if before.ArrivalAirport == "" || before.ArrivalAirport != after.DepartureAirport {
+		return 0, false
+	}
+	arrival, err := time.Parse(time.RFC3339, before.ArrivalTimeUTC)
+	if err != nil {
+		return 0, false
+	}
+	departure, err := time.Parse(time.RFC3339, after.DepartureTimeUTC)
+	if err != nil || departure.Before(arrival) {
+		return 0, false
+	}
+	return departure.Sub(arrival), true
+}
+```
+
+Supply dates as `YYYY-MM-DD` in travel order. Call `client.Search(ctx, OpenJaw(out, back))` once. Use the trip’s total price, then display each of its legs in order. Keep the route and time filters inside `Legs` when using the explicit form.
+
+## Calculate only connections
+
+A **leg** is the part requested by the traveler. A **segment** is one flight in that leg. Call `Layover` on adjacent segments of a single leg. The stay in Europe between separate legs is the trip itself.
+
+Display departure and arrival in local time. Compute elapsed minutes from the [UTC timestamps](https://ignav.com/docs/response-format), including across midnight. If the airports differ, flag the transfer separately. A positive gap alone cannot establish that a connection is feasible or protected.

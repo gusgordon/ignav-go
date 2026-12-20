@@ -1,0 +1,40 @@
+{
+  "name": "Ignav for Go",
+  "description": "Go examples for airport lookups, flexible dates, multi-city flights and checkout links using the Ignav REST API.",
+  "theme": {
+    "primaryLight": "#1847CE",
+    "primaryDark": "#9CB6FF"
+  },
+  "sidebar": [
+    {
+      "group": "Start here",
+      "pages": [
+        {
+          "title": "Search for flights",
+          "href": "/"
+        }
+      ]
+    },
+    {
+      "group": "Build a travel app",
+      "pages": [
+        {
+          "title": "Fare calendars",
+          "href": "/fare-calendars"
+        },
+        {
+          "title": "Open-jaw trips",
+          "href": "/open-jaw"
+        },
+        {
+          "title": "Checkout links",
+          "href": "/checkout-links"
+        },
+        {
+          "title": "Errors and timeouts",
+          "href": "/errors"
+        }
+      ]
+    }
+  ]
+}

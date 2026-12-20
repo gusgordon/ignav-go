@@ -1,0 +1,67 @@
+---
+title: "One checkout per purchase group"
+description: "Use an itinerary ID, validate the returned groups and show the traveler which links need flight selection."
+---
+
+A round trip can have one checkout covering both directions or two separate purchases. Two URLs could also be alternatives for a single purchase. The distinction is in the [booking options](https://ignav.com/docs/booking-links).
+
+## Wait for the traveler to choose
+
+Keep each itinerary’s ID with the result the traveler saw. When they select it, call `client.BookingLinks(ctx, selected.ID)` with the same Ignav account. Skip empty IDs. A missing lookup can return HTTP 404. Offer a new search instead of reusing an unavailable link.
+
+Recheck the itinerary returned by the lookup before presenting it. If a flight or total changed, show the updated details to the traveler.
+
+## Preserve alternatives
+
+The following helper prepares a list for each purchase and labels links by what they open. It rejects the whole display if any required group has no usable web link. That keeps a two-purchase itinerary from appearing complete with only one flight.
+
+```go
+package travel
+
+import (
+	"net/url"
+
+	"github.com/gusgordon/ignav-go"
+)
+
+type Choice struct {
+	Seller, Label, URL string
+}
+
+type Purchase struct {
+	Legs    []int
+	Choices []Choice
+}
+
+func Purchases(result ignav.BookingResult) ([]Purchase, bool) {
+	var purchases []Purchase
+	for _, group := range result.BookingOptions {
+		purchase := Purchase{Legs: group.LegIndexes}
+		for _, link := range group.Links {
+			u, err := url.Parse(link.URL)
+			if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+				continue
+			}
+			label := "Check flight details"
+			switch link.Specificity {
+			case "exact_flight":
+				label = "Check preselected flights"
+			case "search_results":
+				label = "Choose flights on the seller site"
+			}
+			purchase.Choices = append(purchase.Choices, Choice{
+				Seller: link.ProviderName, Label: label, URL: u.String(),
+			})
+		}
+		if len(purchase.Choices) == 0 {
+			return nil, false
+		}
+		purchases = append(purchases, purchase)
+	}
+	return purchases, len(purchases) > 0
+}
+```
+
+Each `LegIndexes` value is a zero-based index into the refreshed itinerary’s legs. Show the covered route next to its choices. For a result with groups `[0]` and `[1]`, the traveler needs one choice from each group. A single group `[0, 1]` covers both.
+
+Render labels and destinations using Go’s `html/template` escaping. A syntactically valid link still needs the traveler to confirm the flights and price on the seller’s site. For an assistant, follow the [travel tool handoff](https://ignav.com/docs/solutions/ai-travel-tools) and let the traveler perform checkout.
