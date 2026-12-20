@@ -2,6 +2,8 @@
 
 Use Go to compare fares across flexible dates, find complete itineraries and retrieve checkout links after a traveler chooses a flight. The client uses the standard library and the [Ignav REST API](https://ignav.com/docs/api-reference).
 
+[Go integration guides](https://docs.page/gusgordon/ignav-go) · [Package reference](https://pkg.go.dev/github.com/gusgordon/ignav-go)
+
 ## Search for a nonstop flight
 
 In a Go 1.22+ module, run `go get github.com/gusgordon/ignav-go@v0.1.0`. Set `IGNAV_API_KEY` in your server environment using an [Ignav API key](https://ignav.com/docs/authentication). Save this as `main.go` and run `go run .` for one [metered search](https://ignav.com/pricing).
