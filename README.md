@@ -57,6 +57,8 @@ A nil `MaxStops` lets the service choose. A pointer to zero requests nonstop fli
 
 ## How much does a shorter trip cost?
 
+[Try the calculator](https://gusgordon.github.io/ignav-go/) with four sample round trips or a saved search response. Move the extra budget from $24 to $25 to see when a 75-minute saving becomes affordable. Files stay in the browser.
+
 Use [tradeoff](https://pkg.go.dev/github.com/gusgordon/ignav-go/tradeoff) to compare itineraries from a single search. In a [flight search app](https://ignav.com/docs/solutions/flight-search-apps), you can change a budget locally without making a new API call. For example, find the fastest option costing at most $435 for the entire party.
 
 ```go
@@ -85,4 +87,4 @@ If the ID is empty, skip the lookup. If it returns 404, offer a fresh search. On
 
 ## Test without credentials
 
-Run `go test ./...` in this repository. The tests use an in-memory transport. They make no live API requests.
+Run `go test ./...` in this repository. The tests use an in-memory transport. They make no live API requests. Run `node --test test/compare.test.mjs` with Node 22 or newer to check the browser calculator.
